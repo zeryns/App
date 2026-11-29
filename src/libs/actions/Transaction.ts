@@ -1213,6 +1213,8 @@ function getChangeTransactionsReportOnyxData({
                 // Callers can pass Search row items, whose display-only fields must not be saved on the real transaction
                 ...getTransactionFromTransactionListItem(transaction),
                 reportID,
+                pendingReportID: reportID,
+                pendingFromReportID: transaction.reportID,
                 comment,
                 originalAmount: shouldCopyOriginalAmount ? transaction.originalAmount : null,
                 originalCurrency: shouldCopyOriginalCurrency ? transaction.originalCurrency : null,
@@ -1228,6 +1230,8 @@ function getChangeTransactionsReportOnyxData({
             key: `${ONYXKEYS.COLLECTION.TRANSACTION}${transaction.transactionID}`,
             value: {
                 reportID,
+                pendingReportID: null,
+                pendingFromReportID: null,
                 // A retry that works must not leave the error from an earlier failed move on the expense
                 errors: null,
                 ...(shouldClearAmount && {pendingAction: null}),
@@ -1240,6 +1244,8 @@ function getChangeTransactionsReportOnyxData({
             key: `${ONYXKEYS.COLLECTION.TRANSACTION}${transaction.transactionID}`,
             value: {
                 reportID: transaction.reportID,
+                pendingReportID: transaction.pendingReportID ?? null,
+                pendingFromReportID: transaction.pendingFromReportID ?? null,
                 comment: transaction.comment,
                 errors: getMicroSecondOnyxErrorWithTranslationKey('iou.error.genericEditFailureMessage'),
                 originalAmount: transaction.originalAmount,
@@ -2201,10 +2207,14 @@ function getChangeTransactionsReportOnyxData({
             failurePendingFields.total = affectedReport.pendingFields?.total ?? null;
         }
 
+        // The server's response has no next step for a report the expenses left, so server data built before the move (e.g. a rule
+        // applied to existing expenses) would leave that report's old next step in place. Write ours back once the move is confirmed.
+        const isReportTheExpensesLeft = !!movedTransactionIDsByOldReportID[affectedReportID];
         successData.push({
             onyxMethod: Onyx.METHOD.MERGE,
             key: `${ONYXKEYS.COLLECTION.REPORT}${affectedReportID}`,
             value: {
+                ...(isReportTheExpensesLeft && {nextStep: optimisticNextStepForReport}),
                 pendingFields: successPendingFields,
             },
         });

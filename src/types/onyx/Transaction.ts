@@ -632,6 +632,15 @@ type Transaction = OnyxCommon.OnyxValueWithOfflineFeedback<
          */
         rejectFailedFromReportID?: string;
 
+        /**
+         * The report a move that is still waiting for the server is taking this expense to. Server data built before the move
+         * can still carry the old reportID, so this keeps the expense listed on the report the user moved it to.
+         */
+        pendingReportID?: string;
+
+        /** The report the move in pendingReportID is taking this expense from */
+        pendingFromReportID?: string;
+
         /** The name of iouReport associated with the transaction */
         reportName?: string;
 

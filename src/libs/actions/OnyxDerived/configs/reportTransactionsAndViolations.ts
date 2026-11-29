@@ -63,9 +63,12 @@ export default createOnyxDerivedValueConfig({
 
         for (const transactionKey of transactionsToProcess) {
             const transaction = transactions[transactionKey];
+            // A move still waiting for the server keeps the expense on the report it was moved to when older server data puts it back
+            // on the report it left. Any other reportID wins, so a pin whose clearing response was dropped can't hide a later move.
+            const pendingReportID = transaction?.reportID === transaction?.pendingFromReportID ? transaction?.pendingReportID : undefined;
             // A reject the server refused leaves a stale local copy behind. Show it on the original report so the
             // user can see the error and dismiss it.
-            const reportID = transaction?.rejectFailedFromReportID ?? transaction?.reportID;
+            const reportID = transaction?.rejectFailedFromReportID ?? pendingReportID ?? transaction?.reportID;
 
             // If the reportID of the transaction has changed (e.g. the transaction was split into multiple reports), we need to delete the transaction from the previous reportID and the violations from the previous reportID
             const previousReportID = transactionReportIDMapping[transactionKey];

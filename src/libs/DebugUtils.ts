@@ -1063,6 +1063,8 @@ function validateTransactionDraftProperty(key: keyof Transaction, value: string)
     switch (key) {
         case 'reportID':
         case 'rejectFailedFromReportID':
+        case 'pendingReportID':
+        case 'pendingFromReportID':
         case 'reportName':
         case 'currency':
         case 'tag':
@@ -1281,6 +1283,8 @@ function validateTransactionDraftProperty(key: keyof Transaction, value: string)
                     isCreatedSet: CONST.RED_BRICK_ROAD_PENDING_ACTION,
                     selectedRouteKey: CONST.RED_BRICK_ROAD_PENDING_ACTION,
                     rejectFailedFromReportID: CONST.RED_BRICK_ROAD_PENDING_ACTION,
+                    pendingReportID: CONST.RED_BRICK_ROAD_PENDING_ACTION,
+                    pendingFromReportID: CONST.RED_BRICK_ROAD_PENDING_ACTION,
                     isReusedRoute: CONST.RED_BRICK_ROAD_PENDING_ACTION,
                 },
                 'string',

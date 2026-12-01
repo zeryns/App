@@ -24,9 +24,11 @@ import ROUTES, {DYNAMIC_ROUTES} from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
 import type {Policy, Report} from '@src/types/onyx';
 
+import type {ForwardedRef} from 'react';
 import type {OnyxEntry} from 'react-native-onyx';
 
-import React, {useEffect, useRef, useState} from 'react';
+import {useFocusEffect} from '@react-navigation/native';
+import React, {useEffect, useImperativeHandle, useRef, useState} from 'react';
 import {View} from 'react-native';
 import Onyx from 'react-native-onyx';
 
@@ -35,9 +37,16 @@ import type {WithFullTransactionOrNotFoundProps} from './withFullTransactionOrNo
 import BaseRequestStepWorkspace from './BaseRequestStepWorkspace';
 import withFullTransactionOrNotFound from './withFullTransactionOrNotFound';
 
-type IOURequestStepPerDiemWorkspaceProps = WithFullTransactionOrNotFoundProps<typeof SCREENS.MONEY_REQUEST.CREATE>;
+type IOURequestStepPerDiemWorkspaceRef = {
+    /** Drops a workspace pick that is still waiting for its per diem rates. Returns false when nothing was waiting. */
+    cancelPendingSelection: () => boolean;
+};
 
-function IOURequestStepPerDiemWorkspace({route, navigation, transaction}: IOURequestStepPerDiemWorkspaceProps) {
+type IOURequestStepPerDiemWorkspaceProps = WithFullTransactionOrNotFoundProps<typeof SCREENS.MONEY_REQUEST.CREATE> & {
+    ref?: ForwardedRef<IOURequestStepPerDiemWorkspaceRef>;
+};
+
+function IOURequestStepPerDiemWorkspace({route, navigation, transaction, ref}: IOURequestStepPerDiemWorkspaceProps) {
     const styles = useThemeStyles();
     const {
         params: {action, iouType, transactionID},
@@ -50,7 +59,7 @@ function IOURequestStepPerDiemWorkspace({route, navigation, transaction}: IOUReq
     const [pendingPolicy] = useOnyx(`${ONYXKEYS.COLLECTION.POLICY}${pendingPolicyID}`);
     const {isOffline} = useNetwork({
         onReconnect: () => {
-            if (!pendingPolicyID || getPerDiemCustomUnit(pendingPolicy)) {
+            if (!pendingPolicyID || getPerDiemCustomUnit(pendingPolicy)?.rates) {
                 return;
             }
             fetchPerDiemRates(pendingPolicyID);
@@ -58,6 +67,20 @@ function IOURequestStepPerDiemWorkspace({route, navigation, transaction}: IOUReq
     });
     // Workspace chat read on selection, reused when the pending policy's per diem rates arrive
     const pendingPolicyExpenseChat = useRef<OnyxEntry<Report>>(undefined);
+
+    useImperativeHandle(ref, () => ({
+        cancelPendingSelection: () => {
+            if (!pendingPolicyID) {
+                return false;
+            }
+            setPendingPolicyID(undefined);
+            return true;
+        },
+    }));
+
+    // Tabs stay mounted after a switch, so a pick still waiting here would finish in the background once the rates land,
+    // writing per diem data into the other tab's draft and pushing Destination over it. Leaving the tab drops the pick.
+    useFocusEffect(() => () => setPendingPolicyID(undefined));
 
     const applyWorkspace = (policy: OnyxEntry<Policy>, policyExpenseChat: OnyxEntry<Report>) => {
         const {targetReport, targetIouType, transactionReportID} = getInitialPerDiemTargetReport(
@@ -75,12 +98,12 @@ function IOURequestStepPerDiemWorkspace({route, navigation, transaction}: IOUReq
 
         const perDiemUnit = getPerDiemCustomUnit(policy);
         setCustomUnitID(transactionID, perDiemUnit?.customUnitID ?? CONST.CUSTOM_UNITS.FAKE_P2P_ID, policy?.id);
-        if (!perDiemUnit && policy?.id) {
-            fetchPerDiemRates(policy.id);
-        }
-
-        const canDestinationResolvePolicy = !!perDiemUnit || (!!targetReport.policyID && targetReport.policyID !== CONST.POLICY.ID_FAKE);
-        if (!canDestinationResolvePolicy) {
+        // Destination shows only a spinner until the rates are on the device, and as a pushed screen it hides the tab bar,
+        // so the pick waits here under the tabs instead
+        if (!perDiemUnit?.rates) {
+            if (policy?.id) {
+                fetchPerDiemRates(policy.id);
+            }
             setPendingPolicyID(policy?.id);
             return;
         }
@@ -117,7 +140,7 @@ function IOURequestStepPerDiemWorkspace({route, navigation, transaction}: IOUReq
     };
 
     useEffect(() => {
-        if (!pendingPolicyID || !getPerDiemCustomUnit(pendingPolicy)) {
+        if (!pendingPolicyID || !getPerDiemCustomUnit(pendingPolicy)?.rates) {
             return;
         }
         const frame = requestAnimationFrame(() => applyWorkspace(pendingPolicy, pendingPolicyExpenseChat.current));
@@ -149,3 +172,4 @@ function IOURequestStepPerDiemWorkspace({route, navigation, transaction}: IOUReq
 }
 
 export default withFullTransactionOrNotFound(IOURequestStepPerDiemWorkspace);
+export type {IOURequestStepPerDiemWorkspaceRef};

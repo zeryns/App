@@ -29,7 +29,7 @@ function useRedirectSubmitWorkspaceFeatureUpgrade({policy, backTo, upgradeFeatur
             return;
         }
         didRedirectRef.current = true;
-        Navigation.navigate(ROUTES.WORKSPACE_UPGRADE.getRoute(policy?.id, upgradeFeatureAlias, backTo));
+        Navigation.navigate(ROUTES.WORKSPACE_UPGRADE.getRoute(policy?.id, upgradeFeatureAlias, backTo), {forceReplace: true});
     }, [policy, backTo, upgradeFeatureAlias]);
 }
 

@@ -1,6 +1,7 @@
 import getMatchingFullScreenRoute from '@libs/Navigation/helpers/getMatchingFullScreenRoute';
 import getStateFromPath from '@libs/Navigation/helpers/getStateFromPath';
 import {isFullScreenName} from '@libs/Navigation/helpers/isNavigatorName';
+import isSideModalNavigator from '@libs/Navigation/helpers/isSideModalNavigator';
 import normalizePath from '@libs/Navigation/helpers/normalizePath';
 import {getTabState} from '@libs/Navigation/helpers/tabNavigatorUtils';
 import {config as linkingConfig} from '@libs/Navigation/linkingConfig/config';
@@ -209,6 +210,18 @@ export default function linkTo(navigation: NavigationContainerRef<RootNavigatorP
 
     // We don't want to dispatch action to push/replace with exactly the same route that is already focused.
     if (areNamesAndParamsEqual(currentState, stateFromPath) || arePathAndBackToEqual(stateFromPath)) {
+        return;
+    }
+
+    // A modal that was just pushed adds its state to the root state only after it mounts, so an action for it can't reach it yet, and pushing
+    // another modal would replace it. Link again once its state is there and the other state listeners, like the web history, have handled it.
+    const focusedRoute = currentState.routes.at(currentState.index);
+    const isActionForFocusedRoute = 'payload' in action && isNamedActionPayload(action.payload) && action.payload.name === focusedRoute?.name;
+    if (isSideModalNavigator(focusedRoute?.name) && !focusedRoute?.state && isActionForFocusedRoute) {
+        const unsubscribe = navigation.addListener('state', () => {
+            unsubscribe();
+            queueMicrotask(() => linkTo(navigation, path, options));
+        });
         return;
     }
 

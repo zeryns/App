@@ -45,8 +45,8 @@ function TravelCVVPage() {
     const {showLockedAccountModal} = useLockedAccountActions();
 
     // Get CVV from context - shared with TravelCVVVerifyAccountPage
-    const {cvv} = useTravelCVVState();
-    const {setCvv} = useTravelCVVActions();
+    const {cvv, hasClosedVerifyAccount} = useTravelCVVState();
+    const {setCvv, setHasClosedVerifyAccount} = useTravelCVVActions();
     const hasRevealedCVV = !!cvv;
 
     const CVV_LENGTH = cvv?.length ?? 3;
@@ -55,7 +55,13 @@ function TravelCVVPage() {
 
     // Clear CVV when the page unmounts (e.g. backdrop close) so it doesn't
     // remain visible the next time the page is opened
-    useEffect(() => () => setCvv(null), [setCvv]);
+    useEffect(
+        () => () => {
+            setCvv(null);
+            setHasClosedVerifyAccount(false);
+        },
+        [setCvv, setHasClosedVerifyAccount],
+    );
 
     const isSignedInAsDelegate = !!account?.delegatedAccess?.delegate || false;
     const isVerifyAccountInStack = useNavigationState((state) => state.routes.some((route) => route.name === SCREENS.SETTINGS.WALLET.TRAVEL_CVV_VERIFY_ACCOUNT));
@@ -71,7 +77,7 @@ function TravelCVVPage() {
         // stack, the user has previously visited it during this mount cycle (e.g.
         // they completed or cancelled the validateCode flow and returned here).
         // Skip auto-navigation so we don't push a duplicate screen.
-        if (isVerifyAccountInStack) {
+        if (isVerifyAccountInStack || hasClosedVerifyAccount) {
             hasAutoNavigatedRef.current = true;
             return;
         }
@@ -94,7 +100,7 @@ function TravelCVVPage() {
         }
         hasAutoNavigatedRef.current = true;
         Navigation.navigate(ROUTES.SETTINGS_WALLET_TRAVEL_CVV_VERIFY_ACCOUNT);
-    }, [cvv, isSignedInAsDelegate, isOffline, isAccountLocked, isVerifyAccountInStack]);
+    }, [cvv, isSignedInAsDelegate, isOffline, isAccountLocked, isVerifyAccountInStack, hasClosedVerifyAccount]);
 
     const handleRevealDetailsPress = () => {
         if (isAccountLocked) {

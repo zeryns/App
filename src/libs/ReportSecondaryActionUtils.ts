@@ -56,7 +56,7 @@ import {
     hasPendingDEWSubmit,
     isPayAction,
 } from './ReportActionsUtils';
-import {getReportPrimaryAction, isPrimaryPayAction} from './ReportPrimaryActionUtils';
+import {getReportPrimaryAction, isChangeApproverAction, isPrimaryPayAction} from './ReportPrimaryActionUtils';
 import {
     canAddTransaction,
     canDeleteMoneyRequestReport,
@@ -64,7 +64,6 @@ import {
     canEditReportPolicy,
     canHoldUnholdReportAction,
     canRejectReportAction,
-    canReassignAsApprover,
     canUserPerformWriteAction as canUserPerformWriteActionReportUtils,
     doesReportContainRequestsFromMultipleUsers,
     getTransactionDetails,
@@ -75,7 +74,6 @@ import {
     hasReportBeenReopened as hasReportBeenReopenedUtils,
     hasReportBeenRetracted as hasReportBeenRetractedUtils,
     isActionCreator,
-    isAllowedToApproveExpenseReport,
     isArchivedReport,
     isAwaitingFirstLevelApproval,
     isClosedReport as isClosedReportUtils,
@@ -1142,6 +1140,8 @@ function getSecondaryReportActions({
         ownerLogin: submitterLogin,
         rules: policyApprovalRules,
         isOffline,
+        areStrictPolicyRulesEnabled,
+        isLoadingSecurityGroup,
     });
 
     if (
@@ -1259,19 +1259,10 @@ function getSecondaryReportActions({
         }
     }
 
-    const isApprovalEnabled = policy?.approvalMode && policy.approvalMode !== CONST.POLICY.APPROVAL_MODE.OPTIONAL;
-    const canReassignReportAsApprover = canReassignAsApprover({
-        report,
-        currentUserAccountID,
-        isLoadingSecurityGroup,
-        areStrictPolicyRulesEnabled,
-    });
-    // A dynamic external workflow picks the next approver, so members, whose only change is a reassignment, cannot change it,
-    // and admins can only bypass the approvers, which needs permission to approve the report.
-    const isDEWPolicy = hasDynamicExternalWorkflow(policy);
-    const canMemberChangeApprover = canReassignReportAsApprover && !isDEWPolicy;
-    const canAdminChangeApprover = isPolicyAdmin(policy) && (!isDEWPolicy || isAllowedToApproveExpenseReport(report, currentUserAccountID, policy));
-    if (isExpenseReportUtils(report) && isProcessingReportUtils(report) && (canAdminChangeApprover || canMemberChangeApprover) && isApprovalEnabled) {
+    if (
+        primaryAction !== CONST.REPORT.PRIMARY_ACTIONS.CHANGE_APPROVER &&
+        isChangeApproverAction({report, policy, currentUserAccountID, areStrictPolicyRulesEnabled, isLoadingSecurityGroup})
+    ) {
         options.push(CONST.REPORT.SECONDARY_ACTIONS.CHANGE_APPROVER);
     }
 

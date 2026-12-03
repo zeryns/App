@@ -179,6 +179,8 @@ function useSelectionModeReportActions({
         ownerLogin: submitterLogin,
         rules,
         isOffline,
+        areStrictPolicyRulesEnabled,
+        isLoadingSecurityGroup,
     });
 
     const secondaryActions = (() => {

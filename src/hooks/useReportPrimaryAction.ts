@@ -19,12 +19,14 @@ import useNetwork from './useNetwork';
 import useOnyx from './useOnyx';
 import {usePersonalDetail} from './usePersonalDetails';
 import useReportIsArchived from './useReportIsArchived';
+import useStrictPolicyRules from './useStrictPolicyRules';
 import useTransactionsAndViolationsForReport from './useTransactionsAndViolationsForReport';
 
 function useReportPrimaryAction(reportID: string | undefined): ValueOf<typeof CONST.REPORT.PRIMARY_ACTIONS> | '' {
     const {isPaidAnimationRunning, isApprovedAnimationRunning, isSubmittingAnimationRunning} = usePaymentAnimationsContext();
     const {login: currentUserLogin, accountID} = useCurrentUserPersonalDetails();
     const {isOffline} = useNetwork();
+    const {areStrictPolicyRulesEnabled, isLoadingSecurityGroup} = useStrictPolicyRules();
 
     const [moneyRequestReport] = useOnyx(`${ONYXKEYS.COLLECTION.REPORT}${reportID}`);
     const [chatReport] = useOnyx(`${ONYXKEYS.COLLECTION.REPORT}${getNonEmptyStringOnyxID(moneyRequestReport?.chatReportID)}`);
@@ -74,6 +76,8 @@ function useReportPrimaryAction(reportID: string | undefined): ValueOf<typeof CO
         ownerLogin,
         rules,
         isOffline,
+        areStrictPolicyRulesEnabled,
+        isLoadingSecurityGroup,
     });
 }
 

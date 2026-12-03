@@ -2254,6 +2254,7 @@ const CONST = {
             REVIEW_DUPLICATES: 'reviewDuplicates',
             MARK_AS_CASH: 'markAsCash',
             MARK_AS_RESOLVED: 'markAsResolved',
+            CHANGE_APPROVER: 'changeApprover',
         },
         // The way a Submit-workspace report can be submitted. Persisted per-user so the report-view button
         // can default to the last-used method.

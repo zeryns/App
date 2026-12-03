@@ -3501,6 +3501,12 @@ function canApproveIOU(
     if (reportTransactions.length === 0 || !isCurrentUserManager || isReportOpen || isApproved || iouSettled) {
         return false;
     }
+
+    // The backend can hand a report back to its submitter, e.g. when a workflow edit removes the approver who held it.
+    // With Prevent self-approvals on, the approval would fail, so the badge, to-do and Search Approve must not ask for it.
+    if (!isAllowedToApproveExpenseReport(iouReport ?? undefined, currentUserAccountID, policy)) {
+        return false;
+    }
     if (hasOnlyUnsettledExpenses(reportTransactions, iouReport ?? undefined)) {
         return false;
     }

@@ -20,7 +20,7 @@ import type {SearchKey} from './SearchKeyUtils';
 import {getLoginByAccountID} from './PersonalDetailsUtils';
 import {canSubmitOwnReportOnPolicy, isGroupPolicy} from './PolicyUtils';
 import {isApproveAction, isExportAction, isPrimaryPayAction, isSubmitAction} from './ReportPrimaryActionUtils';
-import {didCurrentUserPlaceHoldOnReportExpense, hasOnlyHeldExpenses, isArchivedReport, isOpenReport, isPayOptional} from './ReportUtils';
+import {didCurrentUserPlaceHoldOnReportExpense, hasOnlyHeldExpenses, isAllowedToApproveExpenseReport, isArchivedReport, isOpenReport, isPayOptional} from './ReportUtils';
 
 type CreateTodosReportsAndTransactionsParams = {
     /** Every report, keyed by report Onyx key - iterated to find the expense reports that belong in a to-do bucket */
@@ -202,7 +202,12 @@ function reportMatchesTodoBucket(
             // isSubmitAction also allows workflow approvers to submit on the owner's behalf; the to-do only nudges the owner.
             return isSubmitAction(report, reportTransactions, reportMetadata, ownerLogin, approvalRules, policy, undefined, login, currentUserAccountID) && !allExpensesHeld;
         case CONST.SEARCH.SEARCH_KEYS.APPROVE:
-            return isApproveAction(report, reportTransactions, currentUserAccountID, reportMetadata, policy) && (!allExpensesHeld || currentUserPlacedHold);
+            // A submitter holding their own report can't approve it while Prevent self-approvals is on, so it isn't their to-do.
+            return (
+                isApproveAction(report, reportTransactions, currentUserAccountID, reportMetadata, policy) &&
+                isAllowedToApproveExpenseReport(report, currentUserAccountID, policy) &&
+                (!allExpensesHeld || currentUserPlacedHold)
+            );
         case CONST.SEARCH.SEARCH_KEYS.PAY:
             return (
                 isPrimaryPayAction({

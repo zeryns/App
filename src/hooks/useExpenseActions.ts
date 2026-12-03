@@ -12,15 +12,15 @@ import getNonEmptyStringOnyxID from '@libs/getNonEmptyStringOnyxID';
 import {getExistingTransactionID} from '@libs/IOUUtils';
 import Log from '@libs/Log';
 import createDynamicRoute from '@libs/Navigation/helpers/dynamicRoutesUtils/createDynamicRoute';
+import navigateToChangeApprover from '@libs/Navigation/helpers/navigateToChangeApprover';
 import Navigation from '@libs/Navigation/Navigation';
 import {isTrackOnboardingChoice} from '@libs/OnboardingUtils';
 import {getDistanceExpenseTypeForPolicy} from '@libs/PolicyDistanceRatesUtils';
-import {canCreateExpensesOnPolicy, isPolicyAccessible, isPolicyAdmin} from '@libs/PolicyUtils';
+import {canCreateExpensesOnPolicy, isPolicyAccessible} from '@libs/PolicyUtils';
 import {getIOUActionForTransactionID} from '@libs/ReportActionsUtils';
 import {
     canDuplicateExpenseIntoSourceReport,
     canEditFieldOfMoneyRequest,
-    canReassignAsApprover,
     canUserPerformWriteAction as canUserPerformWriteActionReportUtils,
     generateReportID,
     isDM,
@@ -559,19 +559,7 @@ function useExpenseActions({reportID, isReportInSearch = false, backTo, onDuplic
                     Log.warn('Change approver secondary action triggered without moneyRequestReport data.');
                     return;
                 }
-                const canMemberReassignApprover =
-                    !isPolicyAdmin(policy) &&
-                    canReassignAsApprover({
-                        report: moneyRequestReport,
-                        currentUserAccountID: accountID,
-                        isLoadingSecurityGroup,
-                        areStrictPolicyRulesEnabled,
-                    });
-                if (canMemberReassignApprover) {
-                    Navigation.navigate(ROUTES.REPORT_CHANGE_APPROVER_REASSIGN_APPROVER.getRoute(moneyRequestReport.reportID));
-                    return;
-                }
-                Navigation.navigate(createDynamicRoute(DYNAMIC_ROUTES.REPORT_CHANGE_APPROVER.path));
+                navigateToChangeApprover({report: moneyRequestReport, policy, currentUserAccountID: accountID, isLoadingSecurityGroup, areStrictPolicyRulesEnabled});
             },
         },
         [CONST.REPORT.SECONDARY_ACTIONS.DELETE]: {

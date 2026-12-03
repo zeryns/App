@@ -30,6 +30,7 @@ import {getAllReportActions, getOneTransactionThreadReportID, getOriginalMessage
 import {
     canApproveExpenseReport,
     canHoldUnholdReportAction,
+    canReassignAsApprover,
     getMoneyRequestSpendBreakdown,
     getParentReport,
     hasExportError as hasExportErrorUtil,
@@ -43,6 +44,7 @@ import {
     isExpenseReport as isExpenseReportUtils,
     isExported as isExportedUtil,
     isHoldCreator,
+    isAllowedToApproveExpenseReport,
     isInvoiceReport as isInvoiceReportUtils,
     isIOUReport as isIOUReportUtils,
     isOpenReport as isOpenReportUtils,
@@ -84,6 +86,17 @@ type GetReportPrimaryActionParams = {
     rules: OnyxCollection<Rule>;
     /** TODO: Should be a required field in the future. Refactor issue: https://github.com/Expensify/App/issues/66407 */
     isOffline?: boolean;
+    areStrictPolicyRulesEnabled?: boolean;
+    /** Defaults to loading so callers without security-group data cannot grant member reassignment. */
+    isLoadingSecurityGroup?: boolean;
+};
+
+type IsChangeApproverActionParams = {
+    report: Report;
+    policy: OnyxEntry<Policy>;
+    currentUserAccountID: number;
+    areStrictPolicyRulesEnabled: boolean;
+    isLoadingSecurityGroup: boolean;
 };
 
 type IsPrimaryPayActionParams = {
@@ -165,6 +178,20 @@ function isSubmitAction(
 
 function isApproveAction(report: Report, reportTransactions: Transaction[], currentUserAccountID: number, reportMetadata: OnyxEntry<ReportMetadata>, policy?: Policy) {
     return canApproveExpenseReport(report, reportTransactions, currentUserAccountID, reportMetadata, policy);
+}
+
+function isChangeApproverAction({report, policy, currentUserAccountID, areStrictPolicyRulesEnabled, isLoadingSecurityGroup}: IsChangeApproverActionParams) {
+    const isApprovalEnabled = policy?.approvalMode && policy.approvalMode !== CONST.POLICY.APPROVAL_MODE.OPTIONAL;
+    if (!isApprovalEnabled || !isExpenseReportUtils(report) || !isProcessingReportUtils(report)) {
+        return false;
+    }
+
+    // A dynamic external workflow picks the next approver, so members, whose only change is a reassignment, cannot change it,
+    // and admins can only bypass the approvers, which needs permission to approve the report.
+    const isDEWPolicy = hasDynamicExternalWorkflow(policy);
+    const canMemberChangeApprover = canReassignAsApprover({report, currentUserAccountID, isLoadingSecurityGroup, areStrictPolicyRulesEnabled}) && !isDEWPolicy;
+    const canAdminChangeApprover = isPolicyAdminPolicyUtils(policy) && (!isDEWPolicy || isAllowedToApproveExpenseReport(report, currentUserAccountID, policy));
+    return canAdminChangeApprover || canMemberChangeApprover;
 }
 
 function isPrimaryPayAction({
@@ -485,6 +512,8 @@ function getReportPrimaryAction(params: GetReportPrimaryActionParams): ValueOf<t
         ownerLogin,
         rules,
         isOffline,
+        areStrictPolicyRulesEnabled = true,
+        isLoadingSecurityGroup = true,
     } = params;
 
     // The expense report of personal policy shouldn't have any action
@@ -524,6 +553,14 @@ function getReportPrimaryAction(params: GetReportPrimaryActionParams): ValueOf<t
     }
 
     if (isApproveAction(report, reportTransactions, currentUserAccountID, reportMetadata, policy) && !allExpensesHeld) {
+        // The backend can hand a report back to its submitter, e.g. when a workflow edit removes the approver who held it.
+        // With Prevent self-approvals on, Approve can only fail, so offer the action that moves the report on instead.
+        if (
+            !isAllowedToApproveExpenseReport(report, currentUserAccountID, policy) &&
+            isChangeApproverAction({report, policy, currentUserAccountID, areStrictPolicyRulesEnabled, isLoadingSecurityGroup})
+        ) {
+            return CONST.REPORT.PRIMARY_ACTIONS.CHANGE_APPROVER;
+        }
         return CONST.REPORT.PRIMARY_ACTIONS.APPROVE;
     }
 
@@ -649,6 +686,7 @@ export {
     isPrimaryPayAction,
     isExportAction,
     isApproveAction,
+    isChangeApproverAction,
     isSubmitAction,
     isMarkAsResolvedAction,
     isPrimaryMarkAsResolvedAction,

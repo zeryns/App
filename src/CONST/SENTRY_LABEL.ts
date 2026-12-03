@@ -1064,6 +1064,7 @@ const SENTRY_LABEL = {
             MARK_AS_RESOLVED: 'Report-MoneyReportHeaderPrimaryActionMarkAsResolved',
             REMOVE_HOLD: 'Report-MoneyReportHeaderPrimaryActionRemoveHold',
             REVIEW_DUPLICATES: 'Report-MoneyReportHeaderPrimaryActionReviewDuplicates',
+            CHANGE_APPROVER: 'Report-MoneyReportHeaderPrimaryActionChangeApprover',
         },
         MONEY_REQUEST_HEADER_PRIMARY_ACTION: {
             REMOVE_HOLD: 'Report-MoneyRequestHeaderPrimaryActionRemoveHold',

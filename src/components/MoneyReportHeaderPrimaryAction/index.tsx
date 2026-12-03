@@ -5,6 +5,7 @@ import React from 'react';
 import type {MoneyReportHeaderPrimaryActionProps} from './types';
 
 import ApprovePrimaryAction from './ApprovePrimaryAction';
+import ChangeApproverPrimaryAction from './ChangeApproverPrimaryAction';
 import ExportPrimaryAction from './ExportPrimaryAction';
 import MarkAsCashPrimaryAction from './MarkAsCashPrimaryAction';
 import MarkAsResolvedPrimaryAction from './MarkAsResolvedPrimaryAction';
@@ -32,6 +33,15 @@ function MoneyReportHeaderPrimaryAction({reportID, chatReportID, primaryAction, 
             <ApprovePrimaryAction
                 reportID={reportID}
                 chatReportID={chatReportID}
+                isDisabled={isDisabled}
+            />
+        );
+    }
+
+    if (primaryAction === CONST.REPORT.PRIMARY_ACTIONS.CHANGE_APPROVER) {
+        return (
+            <ChangeApproverPrimaryAction
+                reportID={reportID}
                 isDisabled={isDisabled}
             />
         );

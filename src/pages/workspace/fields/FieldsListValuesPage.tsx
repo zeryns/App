@@ -58,6 +58,9 @@ type FieldsListValuesPageProps = {
     policyFeature: PolicyFeature;
     getValueSettingsRoute: (isInvoiceRoute: boolean, policyID: string, valueIndex: number, reportFieldID?: string) => Routes;
     getAddValueRoute: (isInvoiceRoute: boolean, policyID: string, reportFieldID?: string) => Routes;
+
+    /** The Add field page that a new field's list values go back to, even when the page was opened from a refresh with nothing under it */
+    createRoute: Routes;
     testID: string;
 };
 
@@ -84,7 +87,18 @@ function FieldsListValuesTableHeader({headerButtons, shouldDisplayButtonsInSepar
     );
 }
 
-function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, featureName, policyFeature, getValueSettingsRoute, getAddValueRoute, testID}: FieldsListValuesPageProps) {
+function FieldsListValuesPage({
+    policy,
+    policyID,
+    reportFieldID,
+    isInvoicePage,
+    featureName,
+    policyFeature,
+    getValueSettingsRoute,
+    getAddValueRoute,
+    createRoute,
+    testID,
+}: FieldsListValuesPageProps) {
     const styles = useThemeStyles();
     const {translate} = useLocalize();
     // We need to use isSmallScreenWidth instead of shouldUseNarrowLayout here to use the mobile selection mode on small screens only
@@ -136,6 +150,9 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
         Navigation.navigate(getValueSettingsRoute(isInvoicePage, policyID, valueIndex, reportFieldID));
     };
 
+    // A new field's values are only kept in the draft until Save on the Add field page, so going back must land there
+    const goBack = () => Navigation.goBack(reportFieldID ? undefined : createRoute);
+
     const listValueRows: ReportFieldListValueRowData[] = listValues.map((value, index) => ({
         keyForList: value,
         value,
@@ -174,7 +191,7 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
 
     useSearchBackPress({
         onClearSelection: clearTableSelection,
-        onNavigationCallBack: () => Navigation.goBack(),
+        onNavigationCallBack: goBack,
     });
 
     const icons = useMemoizedLazyExpensifyIcons(['Checkmark', 'Close', 'Plus', 'Trashcan']);
@@ -379,7 +396,7 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
                             turnOffMobileSelectionMode();
                             return;
                         }
-                        Navigation.goBack();
+                        goBack();
                     }}
                 >
                     {!shouldDisplayButtonsInSeparateLine && headerButtons}

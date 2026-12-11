@@ -36,7 +36,7 @@ function ReportFieldsListValuesPage({
             getAddValueRoute={(isInvoiceRoute, id, fieldID) =>
                 isInvoiceRoute ? ROUTES.WORKSPACE_INVOICE_FIELDS_ADD_VALUE.getRoute(id, fieldID) : ROUTES.WORKSPACE_REPORT_FIELDS_ADD_VALUE.getRoute(id, fieldID)
             }
-            createRoute={ROUTES.WORKSPACE_CREATE_REPORT_FIELD.getRoute(policyID)}
+            backPath={reportFieldID ? ROUTES.WORKSPACE_REPORT_FIELDS_SETTINGS.getRoute(policyID, reportFieldID) : ROUTES.WORKSPACE_CREATE_REPORT_FIELD.getRoute(policyID)}
             testID="ReportFieldsListValuesPage"
         />
     );

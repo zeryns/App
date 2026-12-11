@@ -20,6 +20,12 @@ type UseDiscardChangesConfirmationOptions = {
      * It's built for expense flows: it tells a browser back or a replace that stays in the flow by the screen's `transactionID`.
      */
     shouldPromptWhenUnfocused?: boolean;
+
+    /**
+     * With `shouldPromptWhenUnfocused`, the names of the flow's screens. A refresh rebuilds the RHP with only the screen in the URL,
+     * so a browser back from there can land on another step of the flow without the guarded screen, and that still keeps the user in the flow.
+     */
+    flowScreenNames?: readonly string[];
 };
 
 type DiscardChangesConfirmation = {

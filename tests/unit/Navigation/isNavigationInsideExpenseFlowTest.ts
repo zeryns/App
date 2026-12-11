@@ -48,6 +48,23 @@ describe('isNavigationInsideExpenseFlow', () => {
         expect(isNavigationInsideExpenseFlow(replaceWithOutsideScreen, flowRoot, flowStack)).toBe(false);
     });
 
+    it('keeps a browser back in the flow when it lands on another screen the flow names', () => {
+        // Given a later step that a refresh opened with nothing under it, so a browser back rebuilds the RHP on the step before it
+        const refreshedStep = {name: 'Workspace_ReportFields_ListValues', params: {policyID: '1'}};
+        const flowScreenNames = ['Workspace_ReportFields_Create', 'Workspace_ReportFields_ListValues'];
+        const backToEarlierStep = {
+            type: 'RESET',
+            payload: {routes: [{name: 'RightModalNavigator', state: {routes: [{name: 'Settings_Root', state: {routes: [{name: 'Workspace_ReportFields_Create'}]}}]}}]},
+        };
+        const backOutOfFlow = {type: 'RESET', payload: {routes: [{name: 'Home'}]}};
+
+        // When checking whether they leave the flow, with and without the flow's screen names
+        // Then only the back that lands on a screen of the flow stays in it, and only when the flow names its screens
+        expect(isNavigationInsideExpenseFlow(backToEarlierStep, refreshedStep, undefined, flowScreenNames)).toBe(true);
+        expect(isNavigationInsideExpenseFlow(backOutOfFlow, refreshedStep, undefined, flowScreenNames)).toBe(false);
+        expect(isNavigationInsideExpenseFlow(backToEarlierStep, refreshedStep, undefined)).toBe(false);
+    });
+
     it('treats closing the RHP as leaving the flow', () => {
         // Given the actions that close the RHP or go back from the flow root
         // When checking whether they leave the flow

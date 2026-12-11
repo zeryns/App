@@ -24,6 +24,7 @@ import {addReportFieldListValue, createReportFieldsListValue} from '@userActions
 
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {Route} from '@src/ROUTES';
 import INPUT_IDS from '@src/types/form/WorkspaceReportFieldForm';
 import type {Policy} from '@src/types/onyx';
 
@@ -33,6 +34,8 @@ import type {ValueOf} from 'type-fest';
 import React, {useState} from 'react';
 import {Keyboard} from 'react-native';
 
+import useNewFieldDiscardConfirmation, {clearDraftAfterRHPCloses} from './useNewFieldDiscardConfirmation';
+
 type FieldsAddListValuePageProps = {
     policy: OnyxEntry<Policy>;
     policyID: string;
@@ -40,10 +43,13 @@ type FieldsAddListValuePageProps = {
     featureName: ValueOf<typeof CONST.POLICY.MORE_FEATURES>;
     policyFeature: PolicyFeature;
     expectedTarget: ValueOf<typeof CONST.REPORT_FIELD_TARGETS>;
+
+    /** The field's List values. Back and Save go there even when a refresh opened this page with nothing under it */
+    backPath: Route;
     testID: string;
 };
 
-function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, policyFeature, expectedTarget, testID}: FieldsAddListValuePageProps) {
+function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, policyFeature, expectedTarget, backPath, testID}: FieldsAddListValuePageProps) {
     const styles = useThemeStyles();
     const {translate} = useLocalize();
     const {inputCallbackRef} = useAutoFocusInput();
@@ -61,7 +67,11 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
     const {suppressDiscardPrompt} = useDiscardChangesConfirmation({
         getHasUnsavedChanges: () => !!typedValueName.trim(),
         shouldCloseRHPOnDiscard: true,
+        onConfirm: reportFieldID ? undefined : clearDraftAfterRHPCloses,
     });
+
+    // A refresh opens Add value without List values or Add field under it, and then this page has to guard the new field itself
+    useNewFieldDiscardConfirmation(!reportFieldID, !!typedValueName.trim());
 
     const validate = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) =>
         validateReportFieldListValueName(values[INPUT_IDS.VALUE_NAME].trim(), '', listValues, INPUT_IDS.VALUE_NAME, translate);
@@ -78,7 +88,7 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
         }
         Keyboard.dismiss();
         suppressDiscardPrompt();
-        Navigation.goBack();
+        Navigation.goBack(backPath);
     };
 
     if (isReportFieldInvalid) {
@@ -99,7 +109,10 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
                 testID={testID}
                 shouldEnableMaxHeight
             >
-                <HeaderWithBackButtonAndTitle title={translate('workspace.reportFields.addValue')} />
+                <HeaderWithBackButtonAndTitle
+                    title={translate('workspace.reportFields.addValue')}
+                    onBackButtonPress={() => Navigation.goBack(backPath)}
+                />
                 <FormProvider
                     formID={ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM}
                     onSubmit={createValue}

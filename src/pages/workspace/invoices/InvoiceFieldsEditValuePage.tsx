@@ -7,6 +7,7 @@ import type {WithPolicyAndFullscreenLoadingProps} from '@pages/workspace/withPol
 import withPolicyAndFullscreenLoading from '@pages/workspace/withPolicyAndFullscreenLoading';
 
 import CONST from '@src/CONST';
+import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
 
 import React from 'react';
@@ -26,6 +27,7 @@ function InvoiceFieldsEditValuePage({
             valueIndex={valueIndex}
             featureName={CONST.POLICY.MORE_FEATURES.ARE_INVOICE_FIELDS_ENABLED}
             policyFeature={CONST.POLICY.POLICY_FEATURE.MORE_FEATURES}
+            backPath={ROUTES.WORKSPACE_INVOICE_FIELDS_VALUE_SETTINGS.getRoute(policyID, valueIndex)}
             testID="InvoiceFieldsEditValuePage"
         />
     );

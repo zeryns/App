@@ -7,7 +7,6 @@ import MenuItemField from '@components/MenuItem/presets/MenuItemField';
 import ScreenWrapper from '@components/ScreenWrapper';
 import TextPicker from '@components/TextPicker';
 
-import useDiscardChangesConfirmation from '@hooks/useDiscardChangesConfirmation';
 import useLocalize from '@hooks/useLocalize';
 import useOnyx from '@hooks/useOnyx';
 import useReviewWorkspaceSettingsTaskCompletion from '@hooks/useReviewWorkspaceSettingsTaskCompletion';
@@ -39,6 +38,8 @@ import type {ValueOf} from 'type-fest';
 import React, {useRef} from 'react';
 import {View} from 'react-native';
 
+import useNewFieldDiscardConfirmation from './useNewFieldDiscardConfirmation';
+
 type CreateFieldsPageProps = {
     policy: OnyxEntry<Policy>;
     policyID: string;
@@ -69,12 +70,8 @@ function CreateFieldsPage({policy, policyID, isInvoiceField, listValuesRoute, ge
 
     const availableListValuesLength = (formDraft?.[INPUT_IDS.DISABLED_LIST_VALUES] ?? []).filter((disabledListValue) => !disabledListValue).length;
 
-    // The new field only exists in the form draft until Save, and the steps that fill it (List values, Add value, Type...) open on top of this page,
-    // so this page guards the whole flow. Discard leaves the draft as is because the next "Add field" resets it.
-    const {suppressDiscardPrompt} = useDiscardChangesConfirmation({
-        getHasUnsavedChanges: () => !!formDraft?.[INPUT_IDS.NAME] || !!formDraft?.[INPUT_IDS.TYPE] || !!formDraft?.[INPUT_IDS.INITIAL_VALUE] || !!formDraft?.[INPUT_IDS.LIST_VALUES]?.length,
-        shouldPromptWhenUnfocused: true,
-    });
+    // The steps that fill the new field (List values, Add value, Type...) open on top of this page, so this page guards the whole flow
+    const {suppressDiscardPrompt} = useNewFieldDiscardConfirmation(true);
 
     const submitForm = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) => {
         const shouldClearListInitialValue = values[INPUT_IDS.TYPE] === CONST.REPORT_FIELD_TYPES.LIST && availableListValuesLength === 0;

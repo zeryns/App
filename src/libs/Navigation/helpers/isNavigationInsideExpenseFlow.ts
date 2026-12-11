@@ -47,11 +47,13 @@ function doesStateContainRoute(state: PartialState<NavigationState>, routeToMatc
  * Whether a navigation that removes the flow's first screen keeps the user in the flow, so it shouldn't prompt:
  * - Browser back or forward after a page refresh rebuilds the whole navigation state (RESET) with new keys, so every screen looks
  *   removed, even those that stay. If the new state still has the flow's first screen for the same expense, the user is still in the flow.
+ *   A refresh on a later step also drops the steps before it, so a browser back from there lands on another screen of the flow. A flow
+ *   that isn't told apart by an expense can pass its `flowScreenNames` for that.
  * - `Navigation.goBack(route)` replaces the current screen (REPLACE) when the route it goes back to isn't in the stack yet. Inside the
  *   flow's own stack and for the same expense, the user is still in the flow. For example, the header back on the confirmation of a
  *   dropped receipt opens the Scan step.
  */
-function isNavigationInsideExpenseFlow(action: NavigationAction, route: GuardedRoute, stack: GuardedStack | undefined): boolean {
+function isNavigationInsideExpenseFlow(action: NavigationAction, route: GuardedRoute, stack: GuardedStack | undefined, flowScreenNames: readonly string[] = []): boolean {
     if (action.type === CONST.NAVIGATION.ACTION_TYPE.REPLACE) {
         // A screen of the same stack opened for another expense still loses this one
         const guardedTransactionID = getTransactionIDFromRouteParams(route.params);
@@ -71,7 +73,8 @@ function isNavigationInsideExpenseFlow(action: NavigationAction, route: GuardedR
         return false;
     }
 
-    return doesStateContainRoute(action.payload, route, getTransactionIDFromRouteParams(route.params));
+    const newState = action.payload;
+    return doesStateContainRoute(newState, route, getTransactionIDFromRouteParams(route.params)) || flowScreenNames.some((name) => doesStateContainRoute(newState, {name}, undefined));
 }
 
 export default isNavigationInsideExpenseFlow;

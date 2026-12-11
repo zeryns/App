@@ -7,6 +7,7 @@ import type {WithPolicyAndFullscreenLoadingProps} from '@pages/workspace/withPol
 import withPolicyAndFullscreenLoading from '@pages/workspace/withPolicyAndFullscreenLoading';
 
 import CONST from '@src/CONST';
+import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
 
 import React from 'react';
@@ -27,6 +28,7 @@ function InvoiceFieldsAddListValuePage({
             featureName={CONST.POLICY.MORE_FEATURES.ARE_INVOICE_FIELDS_ENABLED}
             policyFeature={CONST.POLICY.POLICY_FEATURE.MORE_FEATURES}
             expectedTarget={CONST.REPORT_FIELD_TARGETS.INVOICE}
+            backPath={ROUTES.WORKSPACE_INVOICE_FIELDS_LIST_VALUES.getRoute(policyID, reportFieldID)}
             testID="InvoiceFieldsAddListValuePage"
         />
     );

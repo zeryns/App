@@ -32,6 +32,7 @@ function InvoiceFieldsValueSettingsPage({
             getEditValueRoute={(isInvoiceRoute, id, index) =>
                 isInvoiceRoute ? ROUTES.WORKSPACE_INVOICE_FIELDS_EDIT_VALUE.getRoute(id, index) : ROUTES.WORKSPACE_REPORT_FIELDS_EDIT_VALUE.getRoute(id, index)
             }
+            backPath={ROUTES.WORKSPACE_INVOICE_FIELDS_LIST_VALUES.getRoute(policyID, reportFieldID)}
             testID="InvoiceFieldsValueSettingsPage"
         />
     );

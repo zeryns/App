@@ -50,6 +50,8 @@ import type {ValueOf} from 'type-fest';
 import React from 'react';
 import {View} from 'react-native';
 
+import useNewFieldDiscardConfirmation from './useNewFieldDiscardConfirmation';
+
 type FieldsListValuesPageProps = {
     policy: OnyxEntry<Policy>;
     policyID: string;
@@ -60,8 +62,8 @@ type FieldsListValuesPageProps = {
     getValueSettingsRoute: (isInvoiceRoute: boolean, policyID: string, valueIndex: number, reportFieldID?: string) => Routes;
     getAddValueRoute: (isInvoiceRoute: boolean, policyID: string, reportFieldID?: string) => Routes;
 
-    /** The Add field page that a new field's list values go back to, even when the page was opened from a refresh with nothing under it */
-    createRoute: Routes;
+    /** The page that opens List values: Add field for a new field, or the field's settings. Back goes there even when a refresh opened List values with nothing under it */
+    backPath: Routes;
     testID: string;
 };
 
@@ -97,7 +99,7 @@ function FieldsListValuesPage({
     policyFeature,
     getValueSettingsRoute,
     getAddValueRoute,
-    createRoute,
+    backPath,
     testID,
 }: FieldsListValuesPageProps) {
     const styles = useThemeStyles();
@@ -110,6 +112,8 @@ function FieldsListValuesPage({
     const isMobileSelectionModeEnabled = useMobileSelectionMode();
     const {showConfirmModal} = useConfirmModal();
     const {canWrite, withReadOnlyFallback} = usePolicyFeatureWriteAccess(policy, policyFeature);
+    // A refresh opens List values without Add field under it, and then this page has to guard the new field itself
+    useNewFieldDiscardConfirmation(!reportFieldID);
 
     const reportField = reportFieldID ? policy?.fieldList?.[getReportFieldKey(reportFieldID)] : undefined;
     const isImportedReportField = isReportFieldImportedFromIntegration(reportField, policy);
@@ -151,8 +155,7 @@ function FieldsListValuesPage({
         Navigation.navigate(getValueSettingsRoute(isInvoicePage, policyID, valueIndex, reportFieldID));
     };
 
-    // A new field's values are only kept in the draft until Save on the Add field page, so going back must land there
-    const goBack = () => Navigation.goBack(reportFieldID ? undefined : createRoute);
+    const goBack = () => Navigation.goBack(backPath);
 
     const listValueRows: ReportFieldListValueRowData[] = listValues.map((value, index) => ({
         keyForList: value,

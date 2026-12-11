@@ -25,6 +25,8 @@ import type {ValueOf} from 'type-fest';
 import React from 'react';
 import {View} from 'react-native';
 
+import useNewFieldDiscardConfirmation from './useNewFieldDiscardConfirmation';
+
 type FieldsTypeSelectorPageProps = {
     policyID: string;
     currentType?: PolicyReportFieldType;
@@ -47,6 +49,8 @@ function getDefaultInitialValueForReportFieldType(type: PolicyReportFieldType): 
 function FieldsTypeSelectorPage({policyID, currentType, featureName, createRoute, subtitleKey, testID}: FieldsTypeSelectorPageProps) {
     const styles = useThemeStyles();
     const {translate} = useLocalize();
+    // A refresh opens Type without Add field under it, and then this page has to guard the new field itself
+    useNewFieldDiscardConfirmation(true);
 
     const selectType = (item: ReportFieldItemType) => {
         if (item.value !== currentType) {

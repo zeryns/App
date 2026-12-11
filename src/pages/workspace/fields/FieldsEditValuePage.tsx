@@ -22,6 +22,7 @@ import {renameReportFieldsListValue} from '@userActions/Policy/ReportField';
 
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {Route} from '@src/ROUTES';
 import INPUT_IDS from '@src/types/form/WorkspaceReportFieldForm';
 import type {Policy} from '@src/types/onyx';
 
@@ -31,16 +32,21 @@ import type {ValueOf} from 'type-fest';
 import React, {useState} from 'react';
 import {Keyboard} from 'react-native';
 
+import useNewFieldDiscardConfirmation, {clearDraftAfterRHPCloses} from './useNewFieldDiscardConfirmation';
+
 type FieldsEditValuePageProps = {
     policy: OnyxEntry<Policy>;
     policyID: string;
     valueIndex: number;
     featureName: ValueOf<typeof CONST.POLICY.MORE_FEATURES>;
     policyFeature: PolicyFeature;
+
+    /** The value's settings page. Back and Save go there even when a refresh opened this page with nothing under it */
+    backPath: Route;
     testID: string;
 };
 
-function FieldsEditValuePage({policy, policyID, valueIndex, featureName, policyFeature, testID}: FieldsEditValuePageProps) {
+function FieldsEditValuePage({policy, policyID, valueIndex, featureName, policyFeature, backPath, testID}: FieldsEditValuePageProps) {
     const styles = useThemeStyles();
     const {translate} = useLocalize();
     const {inputCallbackRef} = useAutoFocusInput();
@@ -49,11 +55,16 @@ function FieldsEditValuePage({policy, policyID, valueIndex, featureName, policyF
 
     const currentValueName = formDraft?.listValues?.[valueIndex] ?? '';
     const [typedValueName, setTypedValueName] = useState<string>();
+    const hasTypedChanges = typedValueName !== undefined && typedValueName.trim() !== currentValueName;
 
     const {suppressDiscardPrompt} = useDiscardChangesConfirmation({
-        getHasUnsavedChanges: () => typedValueName !== undefined && typedValueName.trim() !== currentValueName,
+        getHasUnsavedChanges: () => hasTypedChanges,
         shouldCloseRHPOnDiscard: true,
+        // Edit value is only reached while a field is being created
+        onConfirm: clearDraftAfterRHPCloses,
     });
+    // A refresh opens Edit value without the rest of the new field's steps under it, and then this page has to guard the new field itself
+    useNewFieldDiscardConfirmation(true, hasTypedChanges);
 
     const validate = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) =>
         validateReportFieldListValueName(values[INPUT_IDS.NEW_VALUE_NAME].trim(), currentValueName, formDraft?.[INPUT_IDS.LIST_VALUES] ?? [], INPUT_IDS.NEW_VALUE_NAME, translate);
@@ -69,7 +80,7 @@ function FieldsEditValuePage({policy, policyID, valueIndex, featureName, policyF
         }
         Keyboard.dismiss();
         suppressDiscardPrompt();
-        Navigation.goBack();
+        Navigation.goBack(backPath);
     };
 
     return (
@@ -85,7 +96,10 @@ function FieldsEditValuePage({policy, policyID, valueIndex, featureName, policyF
                 testID={testID}
                 shouldEnableMaxHeight
             >
-                <HeaderWithBackButtonAndTitle title={translate('workspace.reportFields.editValue')} />
+                <HeaderWithBackButtonAndTitle
+                    title={translate('workspace.reportFields.editValue')}
+                    onBackButtonPress={() => Navigation.goBack(backPath)}
+                />
                 <FormProvider
                     formID={ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM}
                     onSubmit={editValue}

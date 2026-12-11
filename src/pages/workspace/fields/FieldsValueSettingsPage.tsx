@@ -34,6 +34,8 @@ import type {ValueOf} from 'type-fest';
 import React from 'react';
 import {View} from 'react-native';
 
+import useNewFieldDiscardConfirmation from './useNewFieldDiscardConfirmation';
+
 type FieldsValueSettingsPageProps = {
     policy: OnyxEntry<Policy>;
     policyID: string;
@@ -43,16 +45,33 @@ type FieldsValueSettingsPageProps = {
     featureName: ValueOf<typeof CONST.POLICY.MORE_FEATURES>;
     policyFeature: PolicyFeature;
     getEditValueRoute: (isInvoiceRoute: boolean, policyID: string, valueIndex: number) => Routes;
+
+    /** The field's List values. Back and Delete go there even when a refresh opened this page with nothing under it */
+    backPath: Routes;
     testID: string;
 };
 
-function FieldsValueSettingsPage({policy, policyID, valueIndex, reportFieldID, isInvoicePage, featureName, policyFeature, getEditValueRoute, testID}: FieldsValueSettingsPageProps) {
+function FieldsValueSettingsPage({
+    policy,
+    policyID,
+    valueIndex,
+    reportFieldID,
+    isInvoicePage,
+    featureName,
+    policyFeature,
+    getEditValueRoute,
+    backPath,
+    testID,
+}: FieldsValueSettingsPageProps) {
     const styles = useThemeStyles();
     const {translate} = useLocalize();
     const icons = useMemoizedLazyExpensifyIcons(['Trashcan']);
     const {showConfirmModal} = useConfirmModal();
     const [formDraft] = useOnyx(ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM_DRAFT);
     const {canWrite, withReadOnlyFallback} = usePolicyFeatureWriteAccess(policy, policyFeature);
+
+    // A refresh opens Value settings without List values or Add field under it, and then this page has to guard the new field itself
+    useNewFieldDiscardConfirmation(!reportFieldID);
 
     let reportFieldValue: string;
     let reportFieldDisabledValue: boolean;
@@ -87,7 +106,7 @@ function FieldsValueSettingsPage({policy, policyID, valueIndex, reportFieldID, i
                 disabledListValues: formDraft?.disabledListValues ?? [],
             });
         }
-        Navigation.goBack();
+        Navigation.goBack(backPath);
     };
 
     const showDeleteModal = () => {
@@ -135,7 +154,10 @@ function FieldsValueSettingsPage({policy, policyID, valueIndex, reportFieldID, i
                 style={styles.defaultModalContainer}
                 testID={testID}
             >
-                <HeaderWithBackButtonAndTitle title={currentValueName ?? oldValueName} />
+                <HeaderWithBackButtonAndTitle
+                    title={currentValueName ?? oldValueName}
+                    onBackButtonPress={() => Navigation.goBack(backPath)}
+                />
                 <View style={styles.flexGrow1}>
                     <View style={[styles.mt2, styles.mh5]}>
                         <View style={[styles.flexRow, styles.mb5, styles.mr2, styles.alignItemsCenter, styles.justifyContentBetween]}>

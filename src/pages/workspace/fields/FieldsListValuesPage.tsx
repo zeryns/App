@@ -1,6 +1,7 @@
 import Button from '@components/Button';
 import ButtonWithDropdownMenu from '@components/ButtonWithDropdownMenu';
 import type {DropdownOption} from '@components/ButtonWithDropdownMenu/types';
+import FixedFooter from '@components/FixedFooter';
 import HeaderWithBackButtonAndTitle from '@components/Header/composed/HeaderWithBackButtonAndTitle';
 import {ModalActions} from '@components/Modal/Global/ModalContext';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -58,6 +59,9 @@ type FieldsListValuesPageProps = {
     policyFeature: PolicyFeature;
     getValueSettingsRoute: (isInvoiceRoute: boolean, policyID: string, valueIndex: number, reportFieldID?: string) => Routes;
     getAddValueRoute: (isInvoiceRoute: boolean, policyID: string, reportFieldID?: string) => Routes;
+
+    /** The Add field page that a new field's list values go back to, even when the page was opened from a refresh with nothing under it */
+    createRoute: Routes;
     testID: string;
 };
 
@@ -84,7 +88,18 @@ function FieldsListValuesTableHeader({headerButtons, shouldDisplayButtonsInSepar
     );
 }
 
-function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, featureName, policyFeature, getValueSettingsRoute, getAddValueRoute, testID}: FieldsListValuesPageProps) {
+function FieldsListValuesPage({
+    policy,
+    policyID,
+    reportFieldID,
+    isInvoicePage,
+    featureName,
+    policyFeature,
+    getValueSettingsRoute,
+    getAddValueRoute,
+    createRoute,
+    testID,
+}: FieldsListValuesPageProps) {
     const styles = useThemeStyles();
     const {translate} = useLocalize();
     // We need to use isSmallScreenWidth instead of shouldUseNarrowLayout here to use the mobile selection mode on small screens only
@@ -136,6 +151,9 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
         Navigation.navigate(getValueSettingsRoute(isInvoicePage, policyID, valueIndex, reportFieldID));
     };
 
+    // A new field's values are only kept in the draft until Save on the Add field page, so going back must land there
+    const goBack = () => Navigation.goBack(reportFieldID ? undefined : createRoute);
+
     const listValueRows: ReportFieldListValueRowData[] = listValues.map((value, index) => ({
         keyForList: value,
         value,
@@ -174,7 +192,7 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
 
     useSearchBackPress({
         onClearSelection: clearTableSelection,
-        onNavigationCallBack: () => Navigation.goBack(),
+        onNavigationCallBack: goBack,
     });
 
     const icons = useMemoizedLazyExpensifyIcons(['Checkmark', 'Close', 'Plus', 'Trashcan']);
@@ -349,6 +367,8 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
     };
 
     const selectionModeHeader = isMobileSelectionModeEnabled && isSmallScreenWidth;
+    // An existing field saves every change right away, but a new field's values wait for Save on Add field, so only the create flow gets a Save that leads there
+    const shouldShowSaveButton = !reportFieldID && !selectionModeHeader;
     const headerButtons = getHeaderButtons();
     const tableHeaderComponent = (
         <FieldsListValuesTableHeader
@@ -379,7 +399,7 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
                             turnOffMobileSelectionMode();
                             return;
                         }
-                        Navigation.goBack();
+                        goBack();
                     }}
                 >
                     {!shouldDisplayButtonsInSeparateLine && headerButtons}
@@ -393,6 +413,18 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
                     onRowSelectionChange={setSelectedKeys}
                     isInvoicePage={isInvoicePage}
                 />
+                {shouldShowSaveButton && (
+                    <FixedFooter addBottomSafeAreaPadding>
+                        <Button
+                            sentryLabel={CONST.SENTRY_LABEL.WORKSPACE.REPORT_FIELDS.LIST_VALUES_SAVE}
+                            variant={CONST.BUTTON_VARIANT.SUCCESS}
+                            size={CONST.BUTTON_SIZE.LARGE}
+                            onPress={goBack}
+                        >
+                            <Button.Text>{translate('common.save')}</Button.Text>
+                        </Button>
+                    </FixedFooter>
+                )}
             </ScreenWrapper>
         </AccessOrNotFoundWrapper>
     );

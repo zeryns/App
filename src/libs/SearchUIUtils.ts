@@ -236,6 +236,7 @@ import {
     isProcessingReport,
     isSettled,
     isWorkspaceEligibleForReportChange,
+    shouldBlockSubmitDueToPreventSelfApproval,
     shouldReportShowSubscript,
 } from './ReportUtils';
 import {getAmountFilterDisplayValue} from './SearchAmountFilterUtils';
@@ -2541,11 +2542,14 @@ function getActions(
         isGroupPolicy(policy) &&
         canSubmitReport(report, ownerLogin, policy, allReportTransactions, allViolations, isArchivedOrPendingDeletePolicy(policy), currentUserLogin, currentUserAccountID);
 
-    // Resolving the submit-to route scans the workspace approval rules, so skip it when neither action can apply.
-    const isSubmittedToOwner = canApprove || canSubmit ? isSubmittingToSelf(policy, report, ownerLogin, report.policyID ? approvalRulesByPolicyID?.[report.policyID] : undefined) : false;
-    const isAllowedToApproveExpenseReport = isApproverAllowedToApprove(policy, isSubmittedToOwner);
+    const approvalRules = report.policyID ? approvalRulesByPolicyID?.[report.policyID] : undefined;
 
-    if (canApprove && isAllowedToApproveExpenseReport) {
+    // Resolving the submit-to route scans the workspace approval rules, so skip it when Submit can't apply.
+    const isSubmittedToOwner = canSubmit ? isSubmittingToSelf(policy, report, ownerLogin, approvalRules) : false;
+
+    // Approve follows the report header and its next step, which stop the owner from approving a report that's with them, wherever their submit route points.
+    const ownerPersonalDetails = report.ownerAccountID ? data.personalDetailsList?.[report.ownerAccountID] : undefined;
+    if (canApprove && !shouldBlockSubmitDueToPreventSelfApproval(report, policy, approvalRules, ownerPersonalDetails, currentUserAccountID)) {
         allActions.push(CONST.SEARCH.ACTION_TYPES.APPROVE);
     }
 

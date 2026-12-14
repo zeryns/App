@@ -2672,6 +2672,142 @@ describe('SearchUIUtils', () => {
             expect(actions).not.toContain(CONST.SEARCH.ACTION_TYPES.SUBMIT);
         });
 
+        test('Should not return `Approve` action when the owner holds their own report on a Control workspace that prevents self approval, even though the owner submits to another approver', () => {
+            // Given a Control workspace that prevents self approval, where the owner submits to another approver but holds their own report,
+            // as after taking it over with Bypass approvers while self approval was allowed, or after a workflow edit moved it to them
+            const controlPolicyID = 'controlOwnerHoldsReportPolicy';
+            const controlReportID = '6520936998330989';
+            const localSearchResults = {
+                ...searchResults.data,
+                [`policy_${controlPolicyID}`]: {
+                    ...policy,
+                    id: controlPolicyID,
+                    type: CONST.POLICY.TYPE.CORPORATE,
+                    approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+                    preventSelfApproval: true,
+                    employeeList: {
+                        [adminEmail]: {email: adminEmail, role: CONST.POLICY.ROLE.ADMIN, submitsTo: approverEmail},
+                        [approverEmail]: {email: approverEmail, role: CONST.POLICY.ROLE.USER, submitsTo: adminEmail},
+                    },
+                },
+                [`report_${controlReportID}`]: {
+                    ...report1,
+                    reportID: controlReportID,
+                    policyID: controlPolicyID,
+                    ownerAccountID: adminAccountID,
+                    managerID: adminAccountID,
+                    stateNum: CONST.REPORT.STATE_NUM.SUBMITTED,
+                    statusNum: CONST.REPORT.STATUS_NUM.SUBMITTED,
+                },
+                [`transactions_${transactionID}`]: {
+                    ...searchResults.data[`transactions_${transactionID}`],
+                    reportID: controlReportID,
+                },
+            };
+
+            // When the owner views the report's actions
+            const actions = SearchUIUtils.getActions(localSearchResults, {}, `report_${controlReportID}`, CONST.SEARCH.SEARCH_KEYS.EXPENSES, adminEmail, adminAccountID, {}, {}, undefined);
+
+            // Then Approve is not offered, since the server rejects an owner approving their own report wherever their route points, and the header disables it too
+            expect(actions).not.toContain(CONST.SEARCH.ACTION_TYPES.APPROVE);
+        });
+
+        test('Should return `Approve` action for an approver who holds the report on a Control workspace that prevents self approval, even though the owner submits to themselves', () => {
+            // Given a Control workspace that prevents self approval, where the submitter's route points back to the submitter,
+            // but the admin holds the report, as after Reassign approver
+            const controlPolicyID = 'controlApproverHoldsSelfRoutedReportPolicy';
+            const controlReportID = '6520936998330990';
+            const localSearchResults = {
+                ...searchResults.data,
+                [`policy_${controlPolicyID}`]: {
+                    ...policy,
+                    id: controlPolicyID,
+                    type: CONST.POLICY.TYPE.CORPORATE,
+                    approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+                    preventSelfApproval: true,
+                    employeeList: {
+                        [adminEmail]: {email: adminEmail, role: CONST.POLICY.ROLE.ADMIN, submitsTo: adminEmail},
+                        [submitterEmail]: {email: submitterEmail, role: CONST.POLICY.ROLE.USER, submitsTo: submitterEmail},
+                    },
+                },
+                [`report_${controlReportID}`]: {
+                    ...report1,
+                    reportID: controlReportID,
+                    policyID: controlPolicyID,
+                    ownerAccountID: submitterAccountID,
+                    managerID: adminAccountID,
+                    stateNum: CONST.REPORT.STATE_NUM.SUBMITTED,
+                    statusNum: CONST.REPORT.STATUS_NUM.SUBMITTED,
+                },
+                [`transactions_${transactionID}`]: {
+                    ...searchResults.data[`transactions_${transactionID}`],
+                    reportID: controlReportID,
+                },
+            };
+
+            // When the admin who holds the report views its actions
+            const actions = SearchUIUtils.getActions(localSearchResults, {}, `report_${controlReportID}`, CONST.SEARCH.SEARCH_KEYS.EXPENSES, adminEmail, adminAccountID, {}, {}, undefined);
+
+            // Then Approve is offered, since the admin isn't approving their own report, which is what the report header and the server check
+            expect(actions).toContain(CONST.SEARCH.ACTION_TYPES.APPROVE);
+        });
+
+        test.each([
+            ['open', CONST.REPORT.STATE_NUM.OPEN, CONST.REPORT.STATUS_NUM.OPEN],
+            ['processing', CONST.REPORT.STATE_NUM.SUBMITTED, CONST.REPORT.STATUS_NUM.SUBMITTED],
+        ])(
+            'Should offer neither `Approve` nor `Submit` to another admin when the owner submits to themselves on a Control workspace that prevents self approval and the report is %s',
+            (_, stateNum, statusNum) => {
+                // Given a Control workspace that prevents self approval, where the submitter's route points back to the submitter, who holds the report
+                const controlPolicyID = 'controlOtherAdminPolicy';
+                const controlReportID = '6520936998330991';
+                const localSearchResults = {
+                    ...searchResults.data,
+                    [`policy_${controlPolicyID}`]: {
+                        ...policy,
+                        id: controlPolicyID,
+                        type: CONST.POLICY.TYPE.CORPORATE,
+                        approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+                        preventSelfApproval: true,
+                        employeeList: {
+                            [adminEmail]: {email: adminEmail, role: CONST.POLICY.ROLE.ADMIN, submitsTo: submitterEmail},
+                            [submitterEmail]: {email: submitterEmail, role: CONST.POLICY.ROLE.ADMIN, submitsTo: submitterEmail},
+                        },
+                    },
+                    [`report_${controlReportID}`]: {
+                        ...report1,
+                        reportID: controlReportID,
+                        policyID: controlPolicyID,
+                        ownerAccountID: submitterAccountID,
+                        managerID: submitterAccountID,
+                        stateNum,
+                        statusNum,
+                    },
+                    [`transactions_${transactionID}`]: {
+                        ...searchResults.data[`transactions_${transactionID}`],
+                        reportID: controlReportID,
+                    },
+                };
+
+                // When another admin, who doesn't hold the report, views its actions
+                const actions = SearchUIUtils.getActions(
+                    localSearchResults,
+                    {},
+                    `report_${controlReportID}`,
+                    CONST.SEARCH.SEARCH_KEYS.EXPENSES,
+                    adminEmail,
+                    adminAccountID,
+                    {},
+                    {},
+                    undefined,
+                );
+
+                // Then neither is offered: submitting would send the report to its owner to approve, and only the report's approver can approve it
+                expect(actions).not.toContain(CONST.SEARCH.ACTION_TYPES.APPROVE);
+                expect(actions).not.toContain(CONST.SEARCH.ACTION_TYPES.SUBMIT);
+            },
+        );
+
         test('Should return `View` action for transaction on policy with delayed submission and with violations when current user is submitter and the expense was submitted', async () => {
             await Onyx.merge(ONYXKEYS.SESSION, {accountID: submitterAccountID});
             const localSearchResults = {

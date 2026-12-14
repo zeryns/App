@@ -11932,8 +11932,9 @@ function shouldBlockSubmitDueToPreventSelfApproval(
     policy: OnyxEntry<Policy>,
     rules: OnyxCollection<Rule>,
     reportOwnerPersonalDetails: PersonalDetails | undefined,
+    currentUserAccountID?: number,
 ): boolean {
-    if (!policy?.preventSelfApproval || !isReportOwner(report)) {
+    if (!policy?.preventSelfApproval || !isReportOwner(report, currentUserAccountID)) {
         return false;
     }
 

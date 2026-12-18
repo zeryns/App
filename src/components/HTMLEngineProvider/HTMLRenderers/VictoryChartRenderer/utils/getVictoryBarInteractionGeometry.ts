@@ -61,6 +61,7 @@ function getGroupedBarGeometry(
 /**
  * Returns where a bar is drawn, for hit testing. `barWidth` and the group offset in `seriesConfig` are the raw
  * chart attributes, so `pixelScale` must be the factor the chart is rendered at, as it is for the bars themselves.
+ * For a horizontal bar, `x` is where the bar ends and `y` is its top edge, which is where its tooltip goes.
  */
 function getVictoryBarInteractionGeometry(
     point: PointsArray[number],
@@ -68,9 +69,17 @@ function getVictoryBarInteractionGeometry(
     pointCount: number,
     seriesConfig?: BarSeriesLayoutConfig,
     pixelScale = 1,
+    isHorizontal = false,
 ): BarInteractionGeometry | undefined {
     if (typeof point.y !== 'number') {
         return;
+    }
+
+    // victory-native lays out a horizontal bar as a vertical one with the axes swapped, so the vertical geometry is reused on swapped coordinates
+    if (isHorizontal) {
+        const {left, right, top, bottom} = chartBounds;
+        const geometry = getVictoryBarInteractionGeometry({...point, x: point.y, y: point.x}, {left: top, right: bottom, top: left, bottom: right}, pointCount, seriesConfig, pixelScale);
+        return geometry && {x: geometry.y, y: geometry.x - geometry.width / 2, width: geometry.width};
     }
 
     if (seriesConfig?.group) {
@@ -104,5 +113,16 @@ function isCursorInVerticalBar(cursorX: number, cursorY: number, targetX: number
     return cursorX >= barLeft && cursorX <= barRight && cursorY >= barTop && cursorY <= barBottom;
 }
 
-export {getVictoryBarInteractionGeometry, isCursorInVerticalBar};
+/** Hit tests a bar placed by `getVictoryBarInteractionGeometry`. `zero` is where the bars grow from: y = 0 for vertical bars, x = 0 for horizontal ones. */
+function isCursorInBar(cursorX: number, cursorY: number, targetX: number, targetY: number, width: number, zero: number, isHorizontal: boolean): boolean {
+    'worklet';
+
+    // A horizontal bar is a vertical one with the axes swapped, and its `targetY` is its top edge rather than its middle
+    if (isHorizontal) {
+        return isCursorInVerticalBar(cursorY, cursorX, targetY + width / 2, targetX, width, zero);
+    }
+    return isCursorInVerticalBar(cursorX, cursorY, targetX, targetY, width, zero);
+}
+
+export {getVictoryBarInteractionGeometry, isCursorInBar, isCursorInVerticalBar};
 export type {BarSeriesLayoutConfig};

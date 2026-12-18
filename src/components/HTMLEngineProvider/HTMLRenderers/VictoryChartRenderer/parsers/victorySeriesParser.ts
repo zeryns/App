@@ -1,5 +1,11 @@
 import {X_KEY} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/constants';
-import type {CartesianChartData, ChartPointMetadata, PartialProcessNodeResult, ProcessNodeResult} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/types';
+import type {
+    CartesianChartData,
+    ChartPointMetadata,
+    PartialProcessNodeResult,
+    ProcessNodeResult,
+    RawChartData,
+} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/types';
 import getChartPointMetadataKey from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getChartPointMetadataKey';
 import getYKey from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getYKey';
 import {parseAttributeAsStringArray} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/parseAttribute';
@@ -8,6 +14,11 @@ import resolveCategoryIndex from '@components/HTMLEngineProvider/HTMLRenderers/V
 
 import type {TNode} from '@native-html/render';
 import type {SkTypeface} from 'react-native-skia';
+
+/** A string `x` is the category's full name, while `categories` may hold the truncated one the axis shows */
+function getCategoryName(x: RawChartData['x'], categories: ProcessNodeResult['categories']): string | undefined {
+    return typeof x === 'string' ? x : categories?.at(x);
+}
 
 /**
  * Parse data points from a `<victorybar>` or `<victoryline>` node.
@@ -23,8 +34,13 @@ function parseVictorySeriesNode(tnode: TNode, typeface: SkTypeface | null, rootP
     const labels = parseAttributeAsStringArray(tnode.attributes.labels);
 
     for (const [index, point] of points.entries()) {
+        // In horizontal mode, map string categories to their numeric category index so tickValues
+        // (which expects numeric indices) can be properly mapped via tickFormat; numeric x values
+        // are already usable as-is.
+        const x = isHorizontal && typeof point.x === 'string' ? String(resolveCategoryIndex(categories, point.x)) : point.x;
         const metadata: ChartPointMetadata = {};
-        const fallbackLabel = labels?.at(index);
+        // Concierge sends the points of a horizontal chart without labels, so a bar is named after its category
+        const fallbackLabel = labels?.at(index) ?? (isHorizontal ? getCategoryName(point.x, categories) : undefined);
         if (point.label) {
             metadata.label = point.label;
         } else if (fallbackLabel) {
@@ -39,14 +55,11 @@ function parseVictorySeriesNode(tnode: TNode, typeface: SkTypeface | null, rootP
         if (metadata.label || metadata.searchQuery) {
             pointMetadata[yKey] = {
                 ...pointMetadata[yKey],
-                [getChartPointMetadataKey(point.x)]: metadata,
+                // Keyed by the plotted x, which is what the bar interactions look a bar's metadata up by
+                [getChartPointMetadataKey(x)]: metadata,
             };
         }
 
-        // In horizontal mode, map string categories to their numeric category index so tickValues
-        // (which expects numeric indices) can be properly mapped via tickFormat; numeric x values
-        // are already usable as-is.
-        const x = isHorizontal && typeof point.x === 'string' ? String(resolveCategoryIndex(categories, point.x)) : point.x;
         const y = point.y;
 
         const chartData: CartesianChartData = {[X_KEY]: x};

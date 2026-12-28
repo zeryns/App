@@ -207,7 +207,8 @@ function MoneyRequestReportView({report, reportIDFromRoute, reportLoadingState, 
         };
     }, [reportID]);
 
-    const shouldShowEmptyActionsSkeleton = reportActions.length === 0;
+    // A bill has no actions until the server creates it, so there is nothing to wait for while it is pending.
+    const shouldShowEmptyActionsSkeleton = reportActions.length === 0 && report?.pendingFields?.createReport !== CONST.RED_BRICK_ROAD_PENDING_ACTION.ADD;
     const shouldShowAppLoadSkeleton = !!report && isAppLoadPending;
     const newTransactions = useReportNewTransactions({
         report,

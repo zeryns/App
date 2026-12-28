@@ -24,7 +24,7 @@ import useDiscardChangesConfirmation from '@hooks/useDiscardChangesConfirmation'
 import {useMemoizedLazyExpensifyIcons} from '@hooks/useLazyAsset';
 import useLocalize from '@hooks/useLocalize';
 import useOnyx from '@hooks/useOnyx';
-import usePersonalDetailByLogin from '@hooks/usePersonalDetailByLogin';
+import usePersonalDetailByLogin, {useGetPersonalDetailsByLogin} from '@hooks/usePersonalDetailByLogin';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 
@@ -66,6 +66,7 @@ function CreateBillPageContent({receiverEmail}: CreateBillPageContentProps) {
     const [email] = useOnyx(ONYXKEYS.SESSION, {selector: emailSelector});
     const receiverAccountID = usePersonalDetailByLogin(receiverEmail, (personalDetails) => personalDetails?.accountID);
     const receiverDisplayName = usePersonalDetailByLogin(receiverEmail, (personalDetails) => personalDetails?.displayName);
+    const getPersonalDetailsByLogin = useGetPersonalDetailsByLogin();
     const receiverTitle = receiverDisplayName || receiverEmail;
     const receiverDescription = receiverEmail !== receiverTitle ? receiverEmail : undefined;
     const [currency, setCurrency] = useState<string>(CONST.CURRENCY.USD);
@@ -130,15 +131,17 @@ function CreateBillPageContent({receiverEmail}: CreateBillPageContentProps) {
         }
         markAttachmentSubmitted();
         suppressDiscardPrompt();
+        const submitterEmail = values.vendorEmail.trim().toLowerCase();
         const reportID = createBill({
             // Classic sends the bill to the bill intake of the user's own email domain.
             domain: Str.extractEmailDomain(email ?? '').toLowerCase(),
-            submitterEmail: values.vendorEmail.trim().toLowerCase(),
+            submitterEmail,
             merchant: values.merchant.trim(),
             amount: convertToBackendAmount(Number(values.amount)),
             currency,
             date: values.date,
             receiverAccountID,
+            vendorAccountID: getPersonalDetailsByLogin()[submitterEmail]?.accountID,
             file: attachment,
         });
 
